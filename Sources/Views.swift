@@ -16,6 +16,8 @@ struct StatusBarLabel: View {
                     .font(.system(size: 14, weight: .medium))
             case .compact:
                 compact
+            case .gauge:
+                gauge
             case .detailed:
                 detailed
             }
@@ -28,7 +30,7 @@ struct StatusBarLabel: View {
 
     // One line per metric: SF Symbol + value (Apple menu-extra style, e.g. "􀧓 11%").
     private var compact: some View {
-        HStack(spacing: 9) {
+        HStack(spacing: 2) {
             ForEach(metrics) { metric in
                 switch metric {
                 case .battery:
@@ -36,17 +38,68 @@ struct StatusBarLabel: View {
                 case .network:
                     HStack(spacing: 3) {
                         Image(systemName: snapshot.network.connectionSymbol)
-                        Text("↓" + Fmt.compactRate(snapshot.network.rxRate))
+                        RateText(arrow: "↓", rate: snapshot.network.rxRate)
                     }
                 default:
                     HStack(spacing: 3) {
                         Image(systemName: metric.symbol)
-                        Text(compactValue(metric))
+                        FixedWidthText(compactValue(metric), widest: widestValues(metric))
                     }
                 }
             }
         }
         .font(.system(size: 12, weight: .medium).monospacedDigit())
+    }
+
+    // SF Symbol + thin vertical bar for bounded metrics; network and Bluetooth keep their numbers.
+    private var gauge: some View {
+        HStack(spacing: 5) {
+            ForEach(metrics) { metric in
+                switch metric {
+                case .battery:
+                    if snapshot.battery.present { batteryGlyph }
+                case .network:
+                    HStack(spacing: 3) {
+                        Image(systemName: snapshot.network.connectionSymbol)
+                        RateText(arrow: "↓", rate: snapshot.network.rxRate)
+                    }
+                case .bluetooth:
+                    HStack(spacing: 3) {
+                        Image(systemName: metric.symbol)
+                        FixedWidthText(compactValue(metric), widest: widestValues(metric))
+                    }
+                default:
+                    HStack(spacing: 2) {
+                        Image(systemName: metric.symbol)
+                        VerticalGauge(fraction: gaugeFraction(metric), text: gaugeText(metric),
+                                      unit: metric == .temperature ? "°" : "%")
+                    }
+                }
+            }
+        }
+        .font(.system(size: 12, weight: .medium).monospacedDigit())
+    }
+
+    /// 0...1 fill for gauge metrics; nil when there is no reading (drawn as an empty outline).
+    private func gaugeFraction(_ metric: StatusMetric) -> Double? {
+        switch metric {
+        case .cpu: return snapshot.cpu.total
+        case .memory: return snapshot.memory.usedFraction
+        case .disk: return snapshot.disk.root?.usedFraction
+        case .temperature:
+            // 30° (idle) … 100° (throttling) mapped to an empty … full bar.
+            return snapshot.temperature.available ? (snapshot.temperature.cpuAverage - 30) / 70 : nil
+        case .battery, .network, .bluetooth: return nil
+        }
+    }
+
+    /// Number drawn inside the gauge; `VerticalGauge` adds the (smaller) unit.
+    private func gaugeText(_ metric: StatusMetric) -> String {
+        if metric == .temperature {
+            return snapshot.temperature.available ? String(format: "%.0f", snapshot.temperature.cpuAverage) : "-"
+        }
+        guard let f = gaugeFraction(metric) else { return "-" }
+        return String(format: "%.0f", max(0, min(1, f)) * 100)
     }
 
     private func compactValue(_ metric: StatusMetric) -> String {
@@ -61,11 +114,21 @@ struct StatusBarLabel: View {
         }
     }
 
+    /// Every widest form `compactValue` can take for a metric; the cell reserves the widest of them.
+    private func widestValues(_ metric: StatusMetric) -> [String] {
+        switch metric {
+        case .cpu, .memory, .disk: return ["100%"]
+        case .temperature: return ["100°"]
+        case .bluetooth: return ["off", "88", "…"]
+        case .battery, .network: return []
+        }
+    }
+
     private var batteryGlyph: some View {
         BatteryGlyph(level: Double(snapshot.battery.percent) / 100,
                      text: "\(snapshot.battery.percent)",
                      power: snapshot.battery.powerState,
-                     color: .black, bodySize: CGSize(width: 27, height: 13))
+                     color: .black, bodySize: CGSize(width: 27, height: 13), fixedWidth: true)
     }
 
     // Two-line caption/value blocks (dense, iStat-like).
@@ -74,38 +137,108 @@ struct StatusBarLabel: View {
             ForEach(metrics) { metric in
                 switch metric {
                 case .cpu:
-                    block("CPU", Fmt.percent(snapshot.cpu.total))
+                    block("CPU", metric)
                 case .temperature:
-                    block("TEMP", snapshot.temperature.available ? Fmt.temp(snapshot.temperature.cpuAverage) : "-")
+                    block("TEMP", metric)
                 case .battery:
                     if snapshot.battery.present { batteryGlyph }
                 case .memory:
-                    block("MEM", Fmt.percent(snapshot.memory.usedFraction))
+                    block("MEM", metric)
                 case .disk:
-                    block("SSD", Fmt.percent(snapshot.disk.root?.usedFraction ?? 0))
+                    block("SSD", metric)
                 case .network:
                     Image(systemName: snapshot.network.connectionSymbol)
                         .font(.system(size: 11, weight: .semibold))
                         .padding(.trailing, -3)
                     VStack(alignment: .trailing, spacing: -1) {
-                        Text("↑ " + Fmt.compactRate(snapshot.network.txRate))
-                        Text("↓ " + Fmt.compactRate(snapshot.network.rxRate))
+                        RateText(arrow: "↑", rate: snapshot.network.txRate, spacing: 2)
+                        RateText(arrow: "↓", rate: snapshot.network.rxRate, spacing: 2)
                     }
                     .font(.system(size: 9, weight: .semibold).monospacedDigit())
-                    .frame(width: 37, alignment: .trailing)
                 case .bluetooth:
-                    block("BT", compactValue(.bluetooth))
+                    block("BT", metric)
                 }
             }
         }
     }
 
-    private func block(_ title: String, _ value: String) -> some View {
+    private func block(_ title: String, _ metric: StatusMetric) -> some View {
         VStack(spacing: -1) {
             Text(title).font(.system(size: 7.5, weight: .medium))
-            Text(value).font(.system(size: 10, weight: .semibold).monospacedDigit())
+            FixedWidthText(compactValue(metric), widest: widestValues(metric))
+                .font(.system(size: 10, weight: .semibold).monospacedDigit())
         }
         .frame(minWidth: 24)
+    }
+}
+
+/// Vertical level box for the monochrome menu bar: faint outline, translucent fill rising from the
+/// bottom, and the value drawn solid on top so it stays readable at any level (like `BatteryGlyph`).
+struct VerticalGauge: View {
+    let fraction: Double?
+    let text: String
+    var unit = ""
+    var size = CGSize(width: 25, height: 17)
+
+    var body: some View {
+        let inset: CGFloat = 1.5
+        let level = CGFloat(min(1, max(0, fraction ?? 0)))
+        ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .strokeBorder(.black.opacity(0.45), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                .fill(.black.opacity(0.32))
+                .frame(height: (size.height - inset * 2) * level)
+                .padding(inset)
+            // The unit is set smaller so "100%" still fits the box.
+            (Text(text) + Text(text == "-" ? "" : unit).font(.system(size: 7, weight: .bold, design: .rounded)))
+                .font(.system(size: 9.5, weight: .bold, design: .rounded).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 1)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(width: size.width, height: size.height)
+    }
+}
+
+/// Arrow pinned on the left, rate right-aligned in a fixed-width slot, so neither moves as the value changes.
+struct RateText: View {
+    let arrow: String
+    let rate: Double
+    var spacing: CGFloat = 1
+
+    var body: some View {
+        HStack(spacing: spacing) {
+            Text(arrow)
+            FixedWidthText(Fmt.compactRate(rate), widest: Fmt.widestCompactRate)
+        }
+    }
+}
+
+/// Text whose width is always that of `widest`, so a changing value never shifts its neighbours.
+struct FixedWidthText: View {
+    let text: String
+    let widest: [String]
+    var alignment: Alignment = .trailing
+
+    init(_ text: String, widest: String, alignment: Alignment = .trailing) {
+        self.init(text, widest: [widest], alignment: alignment)
+    }
+
+    init(_ text: String, widest: [String], alignment: Alignment = .trailing) {
+        self.text = text
+        self.widest = widest
+        self.alignment = alignment
+    }
+
+    var body: some View {
+        ZStack {
+            let samples = widest + [text]  // the live value too, so an unexpected longer one is never clipped
+            ForEach(samples.indices, id: \.self) { Text(samples[$0]) }
+        }
+        .hidden()
+        .overlay(alignment: alignment) { Text(text).lineLimit(1).fixedSize() }
     }
 }
 
@@ -117,14 +250,26 @@ struct BatteryGlyph: View {
     let power: PowerState
     let color: Color
     let bodySize: CGSize
+    /// Keep the power-symbol slot even on battery, so the glyph's width never changes (menu bar).
+    var fixedWidth = false
 
     var body: some View {
         let h = bodySize.height
         let radius = h * 0.3
         let inset = max(1.5, h * 0.12)
         HStack(spacing: 1) {
-            if power != .battery {
-                Image(systemName: power == .charging ? "bolt.fill" : "powerplug.fill")
+            if fixedWidth {
+                ZStack {
+                    Image(systemName: "bolt.fill")
+                    Image(systemName: "powerplug.fill")
+                }
+                .hidden()
+                .overlay(alignment: .trailing) {
+                    if let symbol = powerSymbol { Image(systemName: symbol).foregroundStyle(color) }
+                }
+                .font(.system(size: h * 0.62, weight: .bold))
+            } else if let symbol = powerSymbol {
+                Image(systemName: symbol)
                     .font(.system(size: h * 0.62, weight: .bold))
                     .foregroundStyle(color)
             }
@@ -153,6 +298,14 @@ struct BatteryGlyph: View {
             }
         }
         .fixedSize()
+    }
+
+    private var powerSymbol: String? {
+        switch power {
+        case .battery: return nil
+        case .charging: return "bolt.fill"
+        case .pluggedIn: return "powerplug.fill"
+        }
     }
 }
 

@@ -32,6 +32,9 @@ enum Fmt {
         return value >= 9.95 ? String(format: "%.0f%@", value, units[i]) : String(format: "%.1f%@", value, units[i])
     }
 
+    /// Widest string `compactRate` can produce (digits are monospaced; "M" is the widest unit).
+    static let widestCompactRate = "888M"
+
     static func percent(_ fraction: Double) -> String {
         String(format: "%.0f%%", max(0, min(1, fraction)) * 100)
     }

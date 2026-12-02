@@ -4,12 +4,13 @@ import CoreLocation
 import ServiceManagement
 
 enum MenuBarStyle: String, CaseIterable, Identifiable {
-    case icon, compact, detailed
+    case icon, compact, gauge, detailed
     var id: String { rawValue }
     var title: String {
         switch self {
         case .icon: return "아이콘만"
         case .compact: return "아이콘과 숫자"
+        case .gauge: return "아이콘과 게이지"
         case .detailed: return "두 줄 상세"
         }
     }

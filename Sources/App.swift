@@ -222,6 +222,7 @@ enum Snapshotter {
         }
         save(StatusBarLabel(style: .detailed, metrics: StatusMetric.allCases, snapshot: monitor.snapshot), "menubar-detailed.png", dark: false)
         save(StatusBarLabel(style: .compact, metrics: StatusMetric.allCases, snapshot: monitor.snapshot), "menubar-compact.png", dark: false)
+        save(StatusBarLabel(style: .gauge, metrics: StatusMetric.allCases, snapshot: monitor.snapshot), "menubar-gauge.png", dark: false)
         save(StatusBarLabel(style: .icon, metrics: [], snapshot: monitor.snapshot), "menubar-icon.png", dark: false)
         monitor.page = nil
         save(panel(false), "panel-home.png", dark: false)
