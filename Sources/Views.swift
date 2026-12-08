@@ -956,7 +956,117 @@ struct BluetoothDetail: View {
                 SubHeading(text: "연결 가능한 기기")
                 VStack(spacing: 0) { ForEach(bt.paired) { ConnectableDeviceRow(device: $0) } }
             }
+            NearbyDevicesSection()
         }
+    }
+}
+
+/// Unpaired devices found by an inquiry (runs while the Bluetooth page is open); click to pair.
+struct NearbyDevicesSection: View {
+    @EnvironmentObject private var m: ResourceMonitor
+    @FocusState private var pinFocused: Bool
+
+    var body: some View {
+        let s = m.btPair
+        let paired = Set(m.snapshot.bluetooth.paired.map(\.address) + m.snapshot.bluetooth.connected.map(\.address))
+        let found = s.found.filter { !paired.contains($0.address) }
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                SubHeading(text: "새 기기")
+                Spacer()
+                if s.scanning {
+                    ProgressView().controlSize(.mini).padding(.top, 4)
+                }
+            }
+            if let err = s.error {
+                Text(err).font(.system(size: 11)).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if found.isEmpty {
+                Text("검색 중… 연결할 기기를 페어링 모드로 두세요")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 3)
+            }
+            ForEach(found) { dev in
+                row(dev)
+                if s.pairing == dev.address, let prompt = s.prompt { promptView(prompt) }
+            }
+        }
+        .onAppear { m.pairing.startScan() }
+        .onDisappear { m.pairing.stopScan() }
+    }
+
+    private func row(_ dev: BTNearby) -> some View {
+        let pairing = m.btPair.pairing == dev.address
+        let hoverID = "bt-new:" + dev.address
+        return Button {
+            if !pairing { m.pairing.startPairing(dev.address) }
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: dev.symbol)
+                    .font(.system(size: 12)).foregroundStyle(.secondary).frame(width: 16)
+                Text(dev.displayName).lineLimit(1).truncationMode(.middle)
+                    .foregroundStyle(dev.name == nil ? .secondary : .primary)
+                Spacer(minLength: 4)
+                if pairing {
+                    Text("페어링 중…").font(.system(size: 10)).foregroundStyle(.secondary)
+                    ProgressView().controlSize(.mini)
+                } else if m.hovered == hoverID {
+                    Text("페어링").font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.accent)
+                }
+            }
+            .font(.system(size: 11.5))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(m.hovered == hoverID ? Theme.moduleHover : .clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, -5)
+        .disabled(m.btPair.pairing != nil && !pairing)
+        .help(dev.name == nil ? "이름을 알 수 없는 기기 (\(dev.address))" : "‘\(dev.displayName)’와 페어링")
+        .onHover { inside in
+            if inside { m.hovered = hoverID } else if m.hovered == hoverID { m.hovered = nil }
+        }
+    }
+
+    @ViewBuilder private func promptView(_ prompt: BTPairState.Prompt) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            switch prompt {
+            case .pin:
+                Text("기기의 PIN을 입력하세요 (모르면 보통 0000)").font(.system(size: 11)).foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    TextField("PIN", text: $m.btPair.pin)
+                        .textFieldStyle(.roundedBorder).controlSize(.small)
+                        .focused($pinFocused)
+                        .onSubmit { m.pairing.submitPIN() }
+                    Button("확인") { m.pairing.submitPIN() }.controlSize(.small)
+                        .disabled(m.btPair.pin.isEmpty)
+                }
+                .onAppear { pinFocused = true }
+            case .confirm(let n):
+                Text("기기에 표시된 번호가 맞나요?").font(.system(size: 11)).foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    Text(String(format: "%06u", n)).font(.system(size: 16, weight: .semibold, design: .monospaced))
+                    Spacer()
+                    Button("취소") { m.pairing.confirm(false) }.controlSize(.small)
+                    Button("맞아요") { m.pairing.confirm(true) }.controlSize(.small).keyboardShortcut(.defaultAction)
+                }
+            case .passkey(let n):
+                Text("기기에서 이 번호를 입력하고 Return을 누르세요").font(.system(size: 11)).foregroundStyle(.secondary)
+                HStack {
+                    Text(String(format: "%06u", n)).font(.system(size: 16, weight: .semibold, design: .monospaced))
+                    Spacer()
+                    Button("취소") { m.pairing.cancelPairing() }.controlSize(.small)
+                }
+            }
+        }
+        .padding(.leading, 23)
+        .padding(.vertical, 3)
     }
 }
 

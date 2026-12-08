@@ -62,13 +62,14 @@ Xcode 없이 Command Line Tools(`swiftc`)만으로 빌드합니다. macOS 14 이
 
 | 항목 | 동작 | 방법 |
 |---|---|---|
-| Wi-Fi · 블루투스 | 동그란 아이콘을 누르면 켜기/끄기, 이름을 누르면 상세(네트워크 선택 · 기기 연결) | CoreWLAN, IOBluetooth (전원은 비공개 함수 `IOBluetoothPreferenceSetControllerPowerState`) |
+| Wi-Fi · 블루투스 | 동그란 아이콘을 누르면 켜기/끄기, 이름을 누르면 상세(네트워크 선택 · 기기 연결 · 새 기기 페어링) | CoreWLAN, IOBluetooth (전원은 비공개 함수 `IOBluetoothPreferenceSetControllerPowerState`) |
 | AirDrop | 현재 받기 모드 표시, 누르면 AirDrop 창 열기 (받기 모드 변경용 공개 API 없음) | `com.apple.sharingd` 설정 읽기 |
 | 다크 모드 | 켜기/끄기 | SkyLight 비공개 함수 |
 | 화면 미러링 | 누르면 macOS 제어 센터의 화면 미러링 기기 목록(AirPlay · 외장 디스플레이)을 바로 엽니다. 디스플레이 상세 페이지에서는 외장 디스플레이 미러링을 켜고 끌 수 있습니다 | 손쉬운 사용 API로 제어 센터의 버튼을 대신 누름 (첫 사용 시 손쉬운 사용 권한 필요). AirPlay 미러링용 공개 API는 없음 |
 | 잠자기 방지 | 켜 두면 화면이 꺼지지 않음 (`caffeinate -d`와 같음, Glance 종료 시 해제) | IOKit 전원 관리 |
 | 디스플레이 | 내장 디스플레이 밝기 슬라이더 | DisplayServices 비공개 함수 |
 | 사운드 | 음량 슬라이더, 아이콘으로 음소거, 상세에서 출력 기기 선택 | CoreAudio |
+| 새 블루투스 기기 | 블루투스 페이지를 열면 주변 기기를 검색하고, 누르면 페어링합니다. PIN 입력 · 번호 확인 · 키보드 암호 입력 요청은 목록 안에서 처리하고, 페어링 후 바로 연결합니다 | IOBluetooth `IOBluetoothDeviceInquiry`(Classic + LE 검색), `IOBluetoothDevicePair` |
 | 지금 재생 중 | 항상 표시. 음악 앱 · Spotify는 곡 정보와 앨범 아트를 보여 주고 Apple Events로 제어합니다. 그 밖의 앱은 소리를 내는 앱의 이름 · 아이콘을 보여 주고(일시 정지해도 유지), 키보드 미디어 키로 제어합니다. 브라우저는 재생 중인 탭 제목을, ‘Apple Events의 JavaScript 허용’을 켜면 사이트가 제공하는 작품 제목 · 채널(Media Session)과 실제 재생 상태까지 보여 줍니다 | 재생 앱은 CoreAudio 프로세스 목록(macOS 14.2+), 탭 정보는 Safari · Chrome 계열 Apple Events(브라우저별 자동화 권한), 미디어 키는 손쉬운 사용 권한. macOS 15.4부터 시스템 전체 Now Playing 정보는 일반 앱에 막혀 있습니다 |
 | 클램쉘 | 덮개를 닫아도 잠자지 않게 켜기/끄기 (외장 모니터 없이도). 켜 두면 유휴 잠자기도 멈추니 가방에 넣기 전에 꺼야 합니다 | `pmset -a disablesleep 1/0`. 처음 한 번 관리자 암호로 `/etc/sudoers.d/glance`(이 두 명령만 암호 없이 허용, `visudo`로 검사 후 설치)를 두고, 이후에는 Touch ID로 확인한 뒤 `sudo -n`으로 실행합니다. 규칙은 설정 창에서 제거할 수 있습니다 |
 
@@ -108,5 +109,6 @@ Xcode 없이 Command Line Tools(`swiftc`)만으로 빌드합니다. macOS 14 이
 | `RM_DEBUG_BACKDROP=1` | 패널 뒤에 그라데이션 배경 창 (스크린샷에 다른 앱 내용이 비치지 않게) |
 | `RM_PRIVACY=1` | Wi-Fi 이름(주변 네트워크 포함) · IP 가리기 |
 | `RM_DEBUG_MAX_HEIGHT=<pt>` | 화면 높이가 작은 상황 재현 (상세 페이지 스크롤 확인) |
+| `RM_DEBUG=1` + `RM_DEBUG_JS=<파일>` | 브라우저 미디어 정보를 읽을 때 기본 스크립트 대신 파일의 JavaScript를 실행 (사이트 구조 확인용, 결과는 로그에 출력) |
 | `RM_DEBUG_NOTCH_MAX_X=<x>` | 노치 위치를 가정해 메뉴바 자동 축소 확인 |
 

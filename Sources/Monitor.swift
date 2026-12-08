@@ -127,6 +127,9 @@ final class ResourceMonitor: NSObject, ObservableObject, CLLocationManagerDelega
     @Published var wifiScan = WiFiScanState()
     @Published var btConnect = BTConnectState()
     @Published var controls = ControlsState()
+    @Published var btPair = BTPairState()
+    /// Nearby-device search and pairing (Bluetooth page).
+    lazy var pairing = BluetoothPairing(monitor: self)
     /// True while the menu bar panel is on screen (controls are only polled then).
     var panelOpen = false {
         didSet { if panelOpen { panelOpenedAt = Date() } }
