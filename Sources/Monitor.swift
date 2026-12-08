@@ -123,6 +123,8 @@ final class ResourceMonitor: NSObject, ObservableObject, CLLocationManagerDelega
         page.flatMap { visibleSections.contains($0) ? $0 : nil }
     }
     @Published private(set) var locationStatus: CLAuthorizationStatus = .notDetermined
+    /// Nearby networks / join / power state for the Wi-Fi section (see WiFi.swift).
+    @Published var wifiScan = WiFiScanState()
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     private let historyLength = 60
@@ -258,6 +260,11 @@ final class ResourceMonitor: NSObject, ObservableObject, CLLocationManagerDelega
         img.isTemplate = true   // adapts to light/dark menu bar automatically
         img.accessibilityDescription = "Glance"
         statusImage = img
+    }
+
+    /// Immediate Wi-Fi refresh after a power toggle / join, without waiting for the next tick.
+    func applyWiFiInfo(_ info: WiFiInfo?) {
+        snapshot.network.wifi = info
     }
 
     // MARK: Location (needed by macOS to reveal Wi-Fi SSID)

@@ -49,7 +49,7 @@ Xcode 없이 Command Line Tools(`swiftc`)만으로 빌드합니다. macOS 14 이
 | CPU 온도 | SoC 다이 센서 평균/최고, SSD 온도 | IOKit HID 온도 센서 (비공개 심볼을 런타임에 로드, 루트 권한 불필요) |
 | 메모리 | 사용량(앱+와이어드+압축, 활성 상태 보기와 동일 기준), 메모리 압력, 스왑 | `host_statistics64`, `sysctl` |
 | 디스크 | 내장/외장 볼륨 사용량, 읽기/쓰기 속도 | `URLResourceValues`, IOKit `IOBlockStorageDriver` |
-| 네트워크 | 전체 ↓/↑ 속도 그래프, Wi-Fi(SSID·신호·채널·대역·규격·전송속도·IP), 연결된 Ethernet(링크 속도·IP) | `sysctl NET_RT_IFLIST2`(64비트 카운터), SystemConfiguration, CoreWLAN |
+| 네트워크 | 전체 ↓/↑ 속도 그래프, Wi-Fi(SSID·신호·채널·대역·규격·전송속도·IP), Wi-Fi 켜기/끄기와 주변 네트워크 선택·연결, 연결된 Ethernet(링크 속도·IP) | `sysctl NET_RT_IFLIST2`(64비트 카운터), SystemConfiguration, CoreWLAN |
 | 배터리 | 잔량, 충전 상태, 남은 시간, 성능(최대 용량), 사이클, 배터리 온도, 충·방전 W, 어댑터 W | `IOPowerSources`, `AppleSmartBattery` |
 | 블루투스 | 전원 상태, 연결된 기기와 배터리(AirPods L/R/케이스 포함), 페어링 기기 목록 | `system_profiler SPBluetoothDataType -json` (10초 주기, 별도 권한 불필요) |
 

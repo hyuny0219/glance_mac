@@ -253,7 +253,7 @@ final class NetworkSampler {
             }
         }
         stats.interfaces.sort { ($0.kind == .wifi ? 0 : 1, $0.bsdName) < ($1.kind == .wifi ? 0 : 1, $1.bsdName) }
-        stats.wifi = Self.wifiInfo()
+        stats.wifi = WiFiService.shared.isBusy ? lastStats.wifi : Self.wifiInfo()
         if let primary = Self.primaryInterface() {
             stats.primaryKind = ports.first(where: { $0.bsd == primary })?.kind
         }
@@ -360,7 +360,7 @@ final class NetworkSampler {
         return result
     }
 
-    private static func wifiInfo() -> WiFiInfo? {
+    static func wifiInfo() -> WiFiInfo? {
         guard let iface = CWWiFiClient.shared().interface(), let name = iface.interfaceName else { return nil }
         let channel = iface.wlanChannel()
         var band: String?

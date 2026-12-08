@@ -647,10 +647,21 @@ struct WiFiBlock: View {
 
     var body: some View {
         let connected = wifi?.isConnected == true
+        let powerOn = wifi?.powerOn == true
         VStack(alignment: .leading, spacing: 6) {
-            InterfaceTitle(symbol: "wifi", name: "Wi-Fi",
-                           detail: connected ? (wifi?.ssid ?? "이름 숨김") : nil,
-                           status: statusText, active: connected, variableValue: wifi?.quality ?? 0)
+            HStack(spacing: 8) {
+                InterfaceTitle(symbol: powerOn ? "wifi" : "wifi.slash", name: "Wi-Fi",
+                               detail: connected ? (wifi?.ssid ?? "이름 숨김") : nil,
+                               status: statusText, active: connected, variableValue: wifi?.quality ?? 0)
+                if wifi != nil {
+                    Toggle("", isOn: Binding(get: { powerOn }, set: { m.setWiFiPower($0) }))
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .labelsHidden()
+                        .disabled(m.wifiScan.powerBusy)
+                        .help(powerOn ? "Wi-Fi 끄기" : "Wi-Fi 켜기")
+                }
+            }
             if let w = wifi, connected {
                 VStack(spacing: 4) {
                     StatRow(label: "신호", value: "\(w.qualityText) · \(w.rssi) dBm")
@@ -660,25 +671,183 @@ struct WiFiBlock: View {
                     if let ip = iface.ipv4.first { StatRow(label: "IP 주소", value: ip) }
                 }
                 .padding(.leading, 23)
-                if w.ssid == nil {
-                    Button {
-                        m.requestLocation()
-                    } label: {
-                        Text(m.locationStatus == .notDetermined ? "네트워크 이름 보기…" : "위치 서비스 설정 열기…")
-                            .font(.system(size: 11))
-                    }
-                    .buttonStyle(.link)
+                if w.ssid == nil && !m.wifiScan.namesHidden { locationButton }
+            }
+            if let err = m.wifiScan.error {
+                Text(err)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 23)
-                    .help("macOS는 위치 권한이 있어야 Wi-Fi 이름을 알려줍니다")
-                }
+            }
+            if powerOn {
+                WiFiNetworkList(currentSSID: wifi?.ssid)
+                    .padding(.leading, 23)
             }
         }
     }
 
+    private var locationButton: some View {
+        Button {
+            m.requestLocation()
+        } label: {
+            Text(m.locationStatus == .notDetermined ? "네트워크 이름 보기…" : "위치 서비스 설정 열기…")
+                .font(.system(size: 11))
+        }
+        .buttonStyle(.link)
+        .padding(.leading, 23)
+        .help("macOS는 위치 권한이 있어야 Wi-Fi 이름을 알려줍니다")
+    }
+
     private var statusText: String {
         guard let w = wifi else { return "없음" }
+        if m.wifiScan.powerBusy { return w.powerOn ? "끄는 중…" : "켜는 중…" }
         if !w.powerOn { return "꺼짐" }
         return w.isConnected ? "연결됨" : "연결 안 됨"
+    }
+}
+
+/// Nearby networks; click one to join (inline password field for new secured networks).
+struct WiFiNetworkList: View {
+    @EnvironmentObject private var m: ResourceMonitor
+    let currentSSID: String?
+    @FocusState private var passwordFocused: Bool
+
+    var body: some View {
+        let s = m.wifiScan
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                SubHeading(text: "네트워크")
+                Spacer()
+                if s.scanning {
+                    ProgressView().controlSize(.mini).padding(.top, 4)
+                } else {
+                    Button { m.scanWiFi() } label: {
+                        Image(systemName: "arrow.clockwise").font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+                    .help("다시 검색")
+                }
+            }
+            if s.namesHidden {
+                Text("위치 권한이 있어야 주변 네트워크 이름을 볼 수 있어요")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                Button { m.requestLocation() } label: {
+                    Text(m.locationStatus == .notDetermined ? "권한 요청…" : "위치 서비스 설정 열기…")
+                        .font(.system(size: 11))
+                }
+                .buttonStyle(.link)
+            } else if sorted.isEmpty {
+                Text(s.scanning || s.lastScan == nil ? "검색 중…" : "주변에 네트워크가 없어요")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                    .padding(.vertical, 3)
+            }
+            ForEach(sorted) { net in
+                row(net)
+                if s.passwordFor == net.ssid { passwordField(net) }
+            }
+        }
+        .onAppear { m.scanWiFiIfStale() }
+        .onDisappear { m.wifiScan.passwordFor = nil; m.wifiScan.password = "" }
+    }
+
+    /// Current network first, then saved ones, then by signal.
+    private var sorted: [WiFiNetwork] {
+        m.wifiScan.networks.sorted {
+            let a = ($0.ssid == currentSSID ? 0 : 1, $0.known ? 0 : 1, -$0.rssi)
+            let b = ($1.ssid == currentSSID ? 0 : 1, $1.known ? 0 : 1, -$1.rssi)
+            return a < b
+        }
+    }
+
+    private func row(_ net: WiFiNetwork) -> some View {
+        let current = net.ssid == currentSSID
+        let joining = m.wifiScan.joining == net.ssid
+        let hoverID = "wifi:" + net.ssid
+        return Button {
+            select(net)
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: "wifi", variableValue: net.quality)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(current ? Theme.accent : .primary)
+                    .frame(width: 16)
+                Text(net.ssid).lineLimit(1).truncationMode(.middle)
+                    .fontWeight(current ? .semibold : .regular)
+                if net.known && !current {
+                    Text("저장됨").font(.system(size: 10)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                if let band = net.band {
+                    Text(band).font(.system(size: 10)).foregroundStyle(.secondary)
+                }
+                if net.secure {
+                    Image(systemName: "lock.fill").font(.system(size: 9.5)).foregroundStyle(.secondary)
+                }
+                if joining {
+                    ProgressView().controlSize(.mini)
+                } else if current {
+                    Image(systemName: "checkmark").font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(Theme.accent)
+                }
+            }
+            .font(.system(size: 11.5))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(m.hovered == hoverID && !current ? Theme.moduleHover : .clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, -5)
+        .disabled(current || m.wifiScan.joining != nil)
+        .onHover { inside in
+            if inside { m.hovered = hoverID } else if m.hovered == hoverID { m.hovered = nil }
+        }
+    }
+
+    private func passwordField(_ net: WiFiNetwork) -> some View {
+        HStack(spacing: 6) {
+            SecureField("암호", text: $m.wifiScan.password)
+                .textFieldStyle(.roundedBorder)
+                .controlSize(.small)
+                .focused($passwordFocused)
+                .onSubmit { connect(net) }
+            Button("연결") { connect(net) }
+                .controlSize(.small)
+                .disabled(m.wifiScan.password.isEmpty || m.wifiScan.joining != nil)
+        }
+        .padding(.leading, 23)
+        .padding(.vertical, 3)
+        .onAppear { passwordFocused = true }
+    }
+
+    private func select(_ net: WiFiNetwork) {
+        let m = m
+        if net.secure && !net.known {
+            // New secured network: ask for the password first.
+            m.wifiScan.password = ""
+            m.wifiScan.passwordFor = m.wifiScan.passwordFor == net.ssid ? nil : net.ssid
+            return
+        }
+        m.wifiScan.passwordFor = nil
+        m.joinWiFi(net.ssid, password: nil) { ok in
+            // Saved password missing/rejected → ask for it.
+            if !ok && net.secure { m.wifiScan.password = ""; m.wifiScan.passwordFor = net.ssid }
+        }
+    }
+
+    private func connect(_ net: WiFiNetwork) {
+        let m = m
+        let pw = m.wifiScan.password
+        guard !pw.isEmpty else { return }
+        m.joinWiFi(net.ssid, password: pw) { ok in
+            if ok { m.wifiScan.passwordFor = nil; m.wifiScan.password = "" }
+        }
     }
 }
 
