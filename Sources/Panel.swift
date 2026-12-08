@@ -36,7 +36,7 @@ enum Theme {
 }
 
 enum DetailSection: String, CaseIterable, Identifiable {
-    case cpu, memory, network, disk, temperature, battery, bluetooth
+    case cpu, memory, network, disk, temperature, battery, bluetooth, sound, display
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -47,6 +47,8 @@ enum DetailSection: String, CaseIterable, Identifiable {
         case .temperature: return "온도"
         case .battery: return "배터리"
         case .bluetooth: return "블루투스"
+        case .sound: return "사운드"
+        case .display: return "디스플레이"
         }
     }
     var symbol: String {
@@ -58,6 +60,8 @@ enum DetailSection: String, CaseIterable, Identifiable {
         case .temperature: return "thermometer.medium"
         case .battery: return "battery.100percent"
         case .bluetooth: return "dot.radiowaves.left.and.right"
+        case .sound: return "speaker.wave.2.fill"
+        case .display: return "sun.max.fill"
         }
     }
 }
@@ -111,6 +115,8 @@ struct HomePage: View {
             Banner(text: "메뉴바 공간이 부족해 \(m.hiddenForSpace.map(\.shortTitle).joined(separator: ", ")) 표시를 숨겼어요")
         }
 
+        ControlCenterSection()
+
         HStack(spacing: Theme.moduleSpacing) {
             UsageModule(section: .cpu, value: s.cpu.total,
                         subtitle: "\(s.cpu.perCore.count)코어")
@@ -120,7 +126,7 @@ struct HomePage: View {
 
         NetworkModule()
 
-        let small = m.visibleSections.filter { [.disk, .temperature, .battery, .bluetooth].contains($0) }
+        let small = m.visibleSections.filter { [.disk, .temperature, .battery].contains($0) }
         HStack(spacing: Theme.moduleSpacing) {
             ForEach(small) { SmallModule(section: $0) }
         }
@@ -382,6 +388,8 @@ struct DetailPage: View {
                 case .temperature: TemperatureDetail()
                 case .battery: BatteryDetail()
                 case .bluetooth: BluetoothDetail()
+                case .sound: SoundDetail()
+                case .display: DisplayDetail()
                 }
               }
               .padding(.horizontal, 4)
@@ -515,6 +523,10 @@ final class PanelController: NSObject, NSWindowDelegate {
             monitor.panelMaxHeight = fake
         }
         monitor.hovered = nil
+        monitor.btConnect.error = nil
+        monitor.panelOpen = true
+        monitor.refreshControls()
+        monitor.refreshLidState()
         monitor.refreshBluetooth()
         place(size: NSSize(width: Theme.panelWidth, height: contentHeight()))
         // Non-activating panel: takes key focus (Esc) without activating the app, like Control Center.
@@ -552,6 +564,9 @@ final class PanelController: NSObject, NSWindowDelegate {
         // Reset here (not on show) so a reopened panel never flashes the old detail page.
         monitor.page = nil
         monitor.hovered = nil
+        monitor.panelOpen = false
+        monitor.controls.error = nil
+        monitor.controls.playOverride = nil
         if let g = globalClickMonitor { NSEvent.removeMonitor(g) }
         if let k = keyMonitor { NSEvent.removeMonitor(k) }
         globalClickMonitor = nil

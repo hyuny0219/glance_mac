@@ -206,6 +206,8 @@ enum Snapshotter {
         monitor.persistsSettings = false
         monitor.start()
         RunLoop.main.run(until: Date().addingTimeInterval(4.5))
+        monitor.refreshControls()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         func save(_ view: some View, _ name: String, dark: Bool) {
             let renderer = ImageRenderer(content: view
                 .environment(\.colorScheme, dark ? .dark : .light)

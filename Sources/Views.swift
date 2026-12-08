@@ -946,10 +946,60 @@ struct BluetoothDetail: View {
             } else {
                 VStack(spacing: 7) { ForEach(bt.connected) { DeviceRow(device: $0) } }
             }
-            if !bt.paired.isEmpty {
-                SubHeading(text: "페어링된 기기")
-                VStack(spacing: 7) { ForEach(bt.paired) { DeviceRow(device: $0) } }
+            if let err = m.btConnect.error {
+                Text(err)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            if !bt.paired.isEmpty {
+                SubHeading(text: "연결 가능한 기기")
+                VStack(spacing: 0) { ForEach(bt.paired) { ConnectableDeviceRow(device: $0) } }
+            }
+        }
+    }
+}
+
+/// A paired, not-connected device; click to connect.
+struct ConnectableDeviceRow: View {
+    @EnvironmentObject private var m: ResourceMonitor
+    let device: BTDevice
+
+    var body: some View {
+        let connecting = m.btConnect.connecting == device.address
+        let hoverID = "bt:" + device.address
+        Button {
+            m.connectBluetooth(device)
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: device.symbol)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 16)
+                Text(device.name).lineLimit(1)
+                Spacer(minLength: 4)
+                if connecting {
+                    Text("연결 중…").font(.system(size: 10)).foregroundStyle(.secondary)
+                    ProgressView().controlSize(.mini)
+                } else if m.hovered == hoverID {
+                    Text("연결").font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.accent)
+                }
+            }
+            .font(.system(size: 11.5))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(m.hovered == hoverID ? Theme.moduleHover : .clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, -5)
+        .disabled(m.btConnect.connecting != nil && !connecting)
+        .help("‘\(device.name)’에 연결")
+        .onHover { inside in
+            if inside { m.hovered = hoverID } else if m.hovered == hoverID { m.hovered = nil }
         }
     }
 }

@@ -38,10 +38,27 @@ struct SettingsForm: View {
                     get: { m.launchAtLogin },
                     set: { m.setLaunchAtLogin($0) }))
             }
+
+            Section {
+                LabeledContent("Touch ID용 sudo 규칙") {
+                    if m.controls.lidRule {
+                        Button("제거…") { m.removeLidRule() }
+                    } else {
+                        Text("설치 안 됨").foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                Text("클램쉘")
+            } footer: {
+                Text("\(LidSleep.rulePath)에 pmset disablesleep 0/1 두 명령만 암호 없이 실행하는 규칙을 둡니다. 클램쉘 타일을 처음 누를 때 설치되고, 이후에는 Touch ID로 켜고 끕니다.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .toggleStyle(.switch)
         .frame(width: 420)
+        .onAppear { m.refreshLidState() }
         .fixedSize(horizontal: false, vertical: true)
     }
 }

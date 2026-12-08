@@ -125,6 +125,14 @@ final class ResourceMonitor: NSObject, ObservableObject, CLLocationManagerDelega
     @Published private(set) var locationStatus: CLAuthorizationStatus = .notDetermined
     /// Nearby networks / join / power state for the Wi-Fi section (see WiFi.swift).
     @Published var wifiScan = WiFiScanState()
+    @Published var btConnect = BTConnectState()
+    @Published var controls = ControlsState()
+    /// True while the menu bar panel is on screen (controls are only polled then).
+    var panelOpen = false {
+        didSet { if panelOpen { panelOpenedAt = Date() } }
+    }
+    /// Start of the scrolling-title cycle, so long titles begin at their start each time.
+    var panelOpenedAt = Date()
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     private let historyLength = 60
@@ -197,6 +205,7 @@ final class ResourceMonitor: NSObject, ObservableObject, CLLocationManagerDelega
         s.battery = r.battery
         s.temperature = r.temperature
         snapshot = s
+        if panelOpen { refreshControls() } else { trackBrowserMedia() }
 
         append(&cpuHistory, s.cpu.total)
         append(&rxHistory, s.network.rxRate)
