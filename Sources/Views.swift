@@ -580,6 +580,12 @@ struct DiskDetail: View {
 
 // MARK: Network
 
+/// RM_PRIVACY=1 hides SSIDs and IP addresses (for public screenshots).
+enum Privacy {
+    static let on = ProcessInfo.processInfo.environment["RM_PRIVACY"] != nil
+    static func ip(_ ip: String) -> String { on ? "비공개" : ip }
+}
+
 struct NetworkDetail: View {
     @EnvironmentObject private var m: ResourceMonitor
 
@@ -651,7 +657,7 @@ struct WiFiBlock: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 InterfaceTitle(symbol: powerOn ? "wifi" : "wifi.slash", name: "Wi-Fi",
-                               detail: connected ? (wifi?.ssid ?? "이름 숨김") : nil,
+                               detail: connected ? (Privacy.on ? "내 네트워크" : (wifi?.ssid ?? "이름 숨김")) : nil,
                                status: statusText, active: connected, variableValue: wifi?.quality ?? 0)
                 if wifi != nil {
                     Toggle("", isOn: Binding(get: { powerOn }, set: { m.setWiFiPower($0) }))
@@ -668,7 +674,7 @@ struct WiFiBlock: View {
                     StatRow(label: "채널", value: [w.band, w.channel.map { "ch \($0)" }, w.phyMode]
                         .compactMap { $0 }.joined(separator: " · "))
                     StatRow(label: "링크 속도", value: String(format: "%.0f Mbps", w.txRate))
-                    if let ip = iface.ipv4.first { StatRow(label: "IP 주소", value: ip) }
+                    if let ip = iface.ipv4.first { StatRow(label: "IP 주소", value: Privacy.ip(ip)) }
                 }
                 .padding(.leading, 23)
                 if w.ssid == nil && !m.wifiScan.namesHidden { locationButton }
@@ -744,8 +750,8 @@ struct WiFiNetworkList: View {
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                     .padding(.vertical, 3)
             }
-            ForEach(sorted) { net in
-                row(net)
+            ForEach(Array(sorted.enumerated()), id: \.element.id) { i, net in
+                row(net, index: i)
                 if s.passwordFor == net.ssid { passwordField(net) }
             }
         }
@@ -762,7 +768,7 @@ struct WiFiNetworkList: View {
         }
     }
 
-    private func row(_ net: WiFiNetwork) -> some View {
+    private func row(_ net: WiFiNetwork, index: Int) -> some View {
         let current = net.ssid == currentSSID
         let joining = m.wifiScan.joining == net.ssid
         let hoverID = "wifi:" + net.ssid
@@ -774,7 +780,7 @@ struct WiFiNetworkList: View {
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(current ? Theme.accent : .primary)
                     .frame(width: 16)
-                Text(net.ssid).lineLimit(1).truncationMode(.middle)
+                Text(displayName(net, index: index)).lineLimit(1).truncationMode(.middle)
                     .fontWeight(current ? .semibold : .regular)
                 if net.known && !current {
                     Text("저장됨").font(.system(size: 10)).foregroundStyle(.secondary)
@@ -804,10 +810,16 @@ struct WiFiNetworkList: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, -5)
-        .disabled(current || m.wifiScan.joining != nil)
+        .disabled(m.wifiScan.joining != nil && !joining)
         .onHover { inside in
             if inside { m.hovered = hoverID } else if m.hovered == hoverID { m.hovered = nil }
         }
+    }
+
+    private func displayName(_ net: WiFiNetwork, index: Int) -> String {
+        guard Privacy.on else { return net.ssid }
+        if net.ssid == currentSSID { return "내 네트워크" }
+        return "네트워크 \(sorted.contains { $0.ssid == currentSSID } ? index : index + 1)"
     }
 
     private func passwordField(_ net: WiFiNetwork) -> some View {
@@ -828,6 +840,7 @@ struct WiFiNetworkList: View {
 
     private func select(_ net: WiFiNetwork) {
         let m = m
+        guard net.ssid != currentSSID, m.wifiScan.joining == nil else { return }
         if net.secure && !net.known {
             // New secured network: ask for the password first.
             m.wifiScan.password = ""
@@ -860,7 +873,7 @@ struct EthernetBlock: View {
                            status: "연결됨", active: true)
             VStack(spacing: 4) {
                 StatRow(label: "링크 속도", value: Fmt.linkSpeed(iface.linkSpeed))
-                if let ip = iface.ipv4.first { StatRow(label: "IP 주소", value: ip) }
+                if let ip = iface.ipv4.first { StatRow(label: "IP 주소", value: Privacy.ip(ip)) }
                 StatRow(label: "속도", value: "↓ \(Fmt.rate(iface.rxRate))  ↑ \(Fmt.rate(iface.txRate))")
             }
             .padding(.leading, 23)

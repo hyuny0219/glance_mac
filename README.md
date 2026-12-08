@@ -13,19 +13,22 @@ Dock 아이콘 없이 메뉴바에만 나타나고, 클릭하면 제어 센터 �
 </p>
 
 <details>
-<summary>더 보기: 메모리 · 온도 · 배터리 · 설정</summary>
+<summary>더 보기: 메모리 · 온도 · 네트워크 · 배터리 · 설정</summary>
 
 <p>
   <img src="docs/screenshots/memory.png" width="376" alt="메모리 상세">
   <img src="docs/screenshots/temperature.png" width="376" alt="온도 상세">
 </p>
 <p>
+  <img src="docs/screenshots/network.png" width="376" alt="네트워크 상세: Wi-Fi 켜기/끄기와 주변 네트워크 목록">
   <img src="docs/screenshots/battery.png" width="376" alt="배터리 상세">
+</p>
+<p>
   <img src="docs/screenshots/settings.png" width="420" alt="설정 창">
 </p>
 </details>
 
-<sub>스크린샷: macOS 26 (Apple M5 Pro). 네트워크 IP는 가림 처리했습니다.</sub>
+<sub>스크린샷: macOS 26 (Apple M5 Pro). Wi-Fi 이름과 IP는 가림 처리했습니다(`RM_PRIVACY=1`).</sub>
 
 ## 빌드 / 실행
 
@@ -84,7 +87,7 @@ Xcode 없이 Command Line Tools(`swiftc`)만으로 빌드합니다. macOS 14 이
 | `RM_DEBUG_OPEN_DELAY=<초>` | 위 자동 열기까지 대기 시간 (그래프 기록을 채울 때) |
 | `RM_DEBUG_OPEN_SETTINGS=1` | 실행 후 설정 창 열기 |
 | `RM_DEBUG_BACKDROP=1` | 패널 뒤에 그라데이션 배경 창 (스크린샷에 다른 앱 내용이 비치지 않게) |
-| `RM_PRIVACY=1` | Wi-Fi 이름 · IP 가리기 |
+| `RM_PRIVACY=1` | Wi-Fi 이름(주변 네트워크 포함) · IP 가리기 |
 | `RM_DEBUG_MAX_HEIGHT=<pt>` | 화면 높이가 작은 상황 재현 (상세 페이지 스크롤 확인) |
 | `RM_DEBUG_NOTCH_MAX_X=<x>` | 노치 위치를 가정해 메뉴바 자동 축소 확인 |
 

@@ -221,8 +221,7 @@ struct NetworkModule: View {
     var body: some View {
         let n = m.snapshot.network
         let wifi = n.wifi
-        // RM_PRIVACY=1 hides SSID/IP (for public screenshots).
-        let privacy = ProcessInfo.processInfo.environment["RM_PRIVACY"] != nil
+        let privacy = Privacy.on
         let name: String = {
             if n.primaryKind == .wifi, let ssid = wifi?.ssid, !privacy { return ssid }
             return n.connectionName
