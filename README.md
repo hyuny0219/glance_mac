@@ -5,15 +5,15 @@
 macOS 메뉴바에 CPU · 온도 · 메모리 · 디스크 · 네트워크(Wi-Fi/Ethernet) · 배터리 · 블루투스 상태를 보여주고, 제어 센터처럼 Wi-Fi · 블루투스 · AirDrop · 다크 모드 · 화면 미러링 · 밝기 · 음량 · 음악 재생을 바로 조작하는 상주 앱입니다.
 Dock 아이콘 없이 메뉴바에만 나타나고, 클릭하면 제어 센터 스타일 패널이 열립니다.
 
-![메뉴바](docs/screenshots/menubar.png)
+![메뉴바 (아이콘과 게이지)](docs/screenshots/menubar.png)
 
 <p>
-  <img src="docs/screenshots/home.png" width="376" alt="패널 홈">
+  <img src="docs/screenshots/home.png" width="376" alt="패널 홈: 제어 센터와 시스템 모니터">
   <img src="docs/screenshots/cpu.png" width="376" alt="CPU 상세">
 </p>
 
 <details>
-<summary>더 보기: 메모리 · 온도 · 네트워크 · 배터리 · 설정</summary>
+<summary>더 보기: 메모리 · 온도 · 네트워크 · 배터리 · 디스플레이 · 설정</summary>
 
 <p>
   <img src="docs/screenshots/memory.png" width="376" alt="메모리 상세">
@@ -24,6 +24,7 @@ Dock 아이콘 없이 메뉴바에만 나타나고, 클릭하면 제어 센터 �
   <img src="docs/screenshots/battery.png" width="376" alt="배터리 상세">
 </p>
 <p>
+  <img src="docs/screenshots/display.png" width="376" alt="디스플레이 상세: 밝기 · 다크 모드 · 연결된 디스플레이">
   <img src="docs/screenshots/settings.png" width="420" alt="설정 창">
 </p>
 </details>
